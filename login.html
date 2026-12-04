@@ -1,15 +1,14 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Admin Login | VBC Votes</title>
 
 <style>
-
 body{
     font-family:Arial,sans-serif;
     background:#f4f8fc;
@@ -59,6 +58,7 @@ button{
 
 button:disabled{
     background:#999;
+    cursor:not-allowed;
 }
 
 #errorMessage{
@@ -72,328 +72,279 @@ button:disabled{
     text-align:center;
     margin-top:15px;
 }
-
 </style>
-
 </head>
-
 
 <body>
 
-
 <div class="container">
 
+<h1>VBC Votes</h1>
 
-<h1>
-VBC Votes
-</h1>
+<p>Admin / Organization Login</p>
 
-
-<p>
-Admin / Organization Login
-</p>
-
+<form id="loginForm">
 
 <input
     type="text"
     id="organizationName"
     placeholder="Organization Name"
+    required
 >
-
 
 <input
     type="email"
     id="email"
     placeholder="Email Address"
+    required
 >
-
 
 <input
     type="password"
     id="password"
     placeholder="Password"
+    required
 >
 
-
-<button id="loginButton">
+<button id="loginButton" type="submit">
 Login
 </button>
 
+</form>
 
 <div id="errorMessage"></div>
-
 <div id="successMessage"></div>
-
 
 </div>
 
-
 <script>
 
-
 /* =========================
-   SUPABASE
+   SUPABASE SETTINGS
 ========================= */
 
 const SUPABASE_URL =
-    "https://dwedhbcsgfdqvurgnuvf.supabase.co";
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
 
 const SUPABASE_KEY =
-    "sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
 
 /* =========================
-   ELEMENTS
+   PAGE ELEMENTS
 ========================= */
+
+const loginForm =
+document.getElementById("loginForm");
 
 const organizationInput =
-    document.getElementById(
-        "organizationName"
-    );
+document.getElementById("organizationName");
 
 const emailInput =
-    document.getElementById(
-        "email"
-    );
+document.getElementById("email");
 
 const passwordInput =
-    document.getElementById(
-        "password"
-    );
+document.getElementById("password");
 
 const loginButton =
-    document.getElementById(
-        "loginButton"
-    );
+document.getElementById("loginButton");
 
 const errorMessage =
-    document.getElementById(
-        "errorMessage"
-    );
+document.getElementById("errorMessage");
 
 const successMessage =
-    document.getElementById(
-        "successMessage"
-    );
+document.getElementById("successMessage");
 
 
 /* =========================
-   LOGIN
+   LOGIN PROCESS
 ========================= */
 
-loginButton.addEventListener(
-    "click",
-    async function(){
+loginForm.addEventListener("submit", async function(event){
 
-        const organization =
-            organizationInput
-            .value
-            .trim();
+    event.preventDefault();
 
-        const email =
-            emailInput
-            .value
-            .trim();
+    const organization =
+        organizationInput.value.trim();
 
-        const password =
-            passwordInput
-            .value;
+    const email =
+        emailInput.value.trim();
 
+    const password =
+        passwordInput.value;
+
+    errorMessage.textContent = "";
+    successMessage.textContent = "";
+
+    if(!organization || !email || !password){
 
         errorMessage.textContent =
-            "";
+        "Please enter all your login details.";
 
-        successMessage.textContent =
-            "";
+        return;
+    }
 
+    loginButton.disabled = true;
+    loginButton.textContent = "Checking login...";
 
-        /* =========================
-           VALIDATION
-        ========================= */
+    try{
 
-        if(
-            !organization ||
-            !email ||
-            !password
-        ){
+        /* STEP 1: VERIFY EMAIL AND PASSWORD */
 
-            errorMessage.textContent =
-                "Please enter your organization name, email and password.";
+        const loginResponse = await fetch(
+            SUPABASE_URL + "/auth/v1/token?grant_type=password",
+            {
+                method:"POST",
 
-            return;
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY
+                },
 
+                body:JSON.stringify({
+                    email:email,
+                    password:password
+                })
+            }
+        );
+
+        const loginResult = await loginResponse.json();
+
+        if(!loginResponse.ok){
+
+            throw new Error(
+                loginResult.error_description ||
+                loginResult.msg ||
+                loginResult.message ||
+                "Invalid email or password."
+            );
+        }
+
+        if(!loginResult.access_token){
+
+            throw new Error(
+                "Login failed. No access token received."
+            );
         }
 
 
-        loginButton.disabled =
-            true;
+        /* STEP 2: VERIFY ORGANIZATION MEMBERSHIP */
 
         loginButton.textContent =
-            "Checking login...";
+        "Verifying organization...";
 
+        const organizationResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
+            {
+                method:"POST",
 
-        try{
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + loginResult.access_token,
+                    "Accept":"application/json"
+                },
 
+                body:JSON.stringify({
+                    p_organization_name:organization
+                })
+            }
+        );
 
-            /* =========================
-               SUPABASE LOGIN
-            ========================= */
+        const organizationResult =
+            await organizationResponse.json();
 
-            const response =
-                await fetch(
+        if(!organizationResponse.ok){
 
-                    SUPABASE_URL +
-                    "/auth/v1/token?grant_type=password",
-
-                    {
-
-                        method:"POST",
-
-                        headers:{
-
-                            "Content-Type":
-                                "application/json",
-
-                            "apikey":
-                                SUPABASE_KEY
-
-                        },
-
-                        body:JSON.stringify({
-
-                            email:
-                                email,
-
-                            password:
-                                password
-
-                        })
-
-                    }
-
-                );
-
-
-            const result =
-                await response.json();
-
-
-            console.log(
-                "Supabase login:",
-                result
+            throw new Error(
+                organizationResult.message ||
+                organizationResult.details ||
+                "Could not verify your organization. Please try again."
             );
-
-
-            /* =========================
-               LOGIN ERROR
-            ========================= */
-
-            if(!response.ok){
-
-                errorMessage.textContent =
-                    result.error_description ||
-                    result.msg ||
-                    result.message ||
-                    "Invalid email or password.";
-
-                loginButton.disabled =
-                    false;
-
-                loginButton.textContent =
-                    "Login";
-
-                return;
-
-            }
-
-
-            /* =========================
-               SAVE LOGIN INFORMATION
-            ========================= */
-
-            if(result.access_token){
-
-                localStorage.setItem(
-                    "vbc_access_token",
-                    result.access_token
-                );
-
-
-                localStorage.setItem(
-                    "vbc_refresh_token",
-                    result.refresh_token || ""
-                );
-
-
-                localStorage.setItem(
-                    "vbc_user_email",
-                    email
-                );
-
-
-                /* =========================
-                   SAVE ORGANIZATION
-                ========================= */
-
-                localStorage.setItem(
-                    "vbc_organization_name",
-                    organization
-                );
-
-
-                successMessage.textContent =
-                    "Login successful!";
-
-
-                setTimeout(
-                    function(){
-
-                        window.location.href =
-                            "dashboard.html";
-
-                    },
-                    700
-                );
-
-
-            }else{
-
-                errorMessage.textContent =
-                    "Login failed. No access token received.";
-
-                loginButton.disabled =
-                    false;
-
-                loginButton.textContent =
-                    "Login";
-
-            }
-
-
-        }catch(error){
-
-            console.error(error);
-
-
-            errorMessage.textContent =
-                "Connection error: " +
-                error.message;
-
-
-            loginButton.disabled =
-                false;
-
-            loginButton.textContent =
-                "Login";
-
         }
 
+
+        /* STEP 3: CHECK THE RESULT */
+
+        if(
+            !organizationResult ||
+            !organizationResult.organization_id
+        ){
+
+            throw new Error(
+                "This account is not registered under the organization name you entered."
+            );
+        }
+
+
+        /* STEP 4: SAVE VERIFIED LOGIN DETAILS */
+
+        localStorage.setItem(
+            "vbc_access_token",
+            loginResult.access_token
+        );
+
+        localStorage.setItem(
+            "vbc_refresh_token",
+            loginResult.refresh_token || ""
+        );
+
+        localStorage.setItem(
+            "vbc_user_email",
+            email
+        );
+
+        localStorage.setItem(
+            "vbc_organization_name",
+            organizationResult.organization_name
+        );
+
+        localStorage.setItem(
+            "vbc_organization_id",
+            organizationResult.organization_id
+        );
+
+        if(loginResult.user && loginResult.user.id){
+
+            localStorage.setItem(
+                "vbc_user_id",
+                loginResult.user.id
+            );
+        }
+
+
+        /* STEP 5: REDIRECT */
+
+        successMessage.textContent =
+        "Login successful! Organization verified.";
+
+        loginButton.textContent =
+        "Login Successful";
+
+        setTimeout(function(){
+
+            window.location.href =
+            "dashboard.html";
+
+        },1000);
+
+
+    }catch(error){
+
+        console.error("Login error:",error);
+
+        errorMessage.textContent =
+        error.message ||
+        "Something went wrong. Please try again.";
+
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
+
     }
-);
+
+});
 
 </script>
 
-
 </body>
-
 </html>
