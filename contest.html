@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -87,39 +88,29 @@ a{
     margin-top:15px;
 }
 
+#successMessage{
+    color:#16803a;
+    text-align:center;
+    margin-top:15px;
+}
+
 </style>
 
 </head>
 
-
 <body>
-
 
 <div id="loading">
     Checking admin access...
 </div>
 
+<div class="container" id="contestPage" style="display:none;">
 
-<div
-    class="container"
-    id="contestPage"
-    style="display:none;"
->
+<h1>Create New Contest</h1>
 
-
-<h1>
-Create New Contest
-</h1>
-
-
-<div
-    class="organization"
-    id="organizationDisplay">
-</div>
-
+<div class="organization" id="organizationDisplay"></div>
 
 <form id="contestForm">
-
 
 <input
     type="text"
@@ -128,7 +119,6 @@ Create New Contest
     required
 >
 
-
 <input
     type="text"
     id="organizer"
@@ -136,20 +126,17 @@ Create New Contest
     required
 >
 
-
 <input
     type="date"
     id="startDate"
     required
 >
 
-
 <input
     type="date"
     id="endDate"
     required
 >
-
 
 <textarea
     id="description"
@@ -158,150 +145,188 @@ Create New Contest
     required
 ></textarea>
 
-
-<button
-    type="submit"
-    id="createButton"
->
+<button type="submit" id="createButton">
     Create Contest
 </button>
 
-
 </form>
 
-
 <div id="errorMessage"></div>
-
+<div id="successMessage"></div>
 
 <a href="dashboard.html">
 ← Back to Dashboard
 </a>
-
 
 </div>
 
 
 <script>
 
-
 /* =========================
-   SUPABASE
+   SUPABASE SETTINGS
 ========================= */
 
 const SUPABASE_URL =
-    "https://dwedhbcsgfdqvurgnuvf.supabase.co";
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
 
 const SUPABASE_KEY =
-    "sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
 
 /* =========================
-   CHECK ADMIN
+   LOGIN INFORMATION
+========================= */
+
+let accessToken = "";
+let organizationName = "";
+let organizationId = "";
+
+
+/* =========================
+   CLEAR LOGIN
+========================= */
+
+function clearLogin(){
+
+    const keys = [
+        "vbc_access_token",
+        "vbc_refresh_token",
+        "vbc_user_email",
+        "vbc_organization_name",
+        "vbc_organization_id",
+        "vbc_user_id"
+    ];
+
+    keys.forEach(function(key){
+        localStorage.removeItem(key);
+    });
+
+}
+
+
+/* =========================
+   CHECK ADMIN ACCESS
 ========================= */
 
 async function checkAdmin(){
 
-    const token =
-        localStorage.getItem(
-            "vbc_access_token"
-        );
+    accessToken =
+        localStorage.getItem("vbc_access_token");
 
+    organizationName =
+        localStorage.getItem("vbc_organization_name");
 
-    const organization =
-        localStorage.getItem(
-            "vbc_organization_name"
-        );
+    organizationId =
+        localStorage.getItem("vbc_organization_id");
 
+    if(!accessToken || !organizationName || !organizationId){
 
-    if(!token || !organization){
+        clearLogin();
 
-        window.location.href =
-            "login.html";
+        window.location.href = "login.html";
 
         return;
-
     }
-
 
     try{
 
-        const response =
-            await fetch(
+        /* VERIFY USER LOGIN */
 
-                SUPABASE_URL +
-                "/auth/v1/user",
+        const userResponse = await fetch(
+            SUPABASE_URL + "/auth/v1/user",
+            {
+                method:"GET",
 
-                {
-
-                    method:"GET",
-
-                    headers:{
-
-                        "apikey":
-                            SUPABASE_KEY,
-
-                        "Authorization":
-                            "Bearer " +
-                            token
-
-                    }
-
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
                 }
+            }
+        );
 
+        if(!userResponse.ok){
+
+            throw new Error("Your login session is invalid. Please log in again.");
+        }
+
+        const user = await userResponse.json();
+
+
+        /* VERIFY ORGANIZATION MEMBERSHIP */
+
+        const organizationResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
+            {
+                method:"POST",
+
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
+                },
+
+                body:JSON.stringify({
+                    p_organization_name:organizationName
+                })
+            }
+        );
+
+        const organizationResult =
+            await organizationResponse.json();
+
+        if(!organizationResponse.ok){
+
+            throw new Error(
+                organizationResult.message ||
+                "Could not verify organization membership."
             );
+        }
 
+        if(
+            !organizationResult ||
+            !organizationResult.organization_id ||
+            organizationResult.organization_id !== organizationId
+        ){
 
-        if(!response.ok){
-
-            localStorage.removeItem(
-                "vbc_access_token"
+            throw new Error(
+                "Your organization membership could not be verified."
             );
-
-            localStorage.removeItem(
-                "vbc_refresh_token"
-            );
-
-            localStorage.removeItem(
-                "vbc_user_email"
-            );
-
-            localStorage.removeItem(
-                "vbc_organization_name"
-            );
-
-            window.location.href =
-                "login.html";
-
-            return;
-
         }
 
 
-        document.getElementById(
-            "loading"
-        ).style.display =
+        /* SAVE VERIFIED INFORMATION */
+
+        localStorage.setItem(
+            "vbc_user_id",
+            user.id
+        );
+
+        localStorage.setItem(
+            "vbc_organization_name",
+            organizationResult.organization_name
+        );
+
+        /* SHOW PAGE */
+
+        document.getElementById("organizationDisplay").textContent =
+            "Organization: " + organizationResult.organization_name;
+
+        document.getElementById("loading").style.display =
             "none";
 
-
-        document.getElementById(
-            "contestPage"
-        ).style.display =
+        document.getElementById("contestPage").style.display =
             "block";
-
-
-        document.getElementById(
-            "organizationDisplay"
-        ).textContent =
-            "Organization: " +
-            organization;
-
 
     }catch(error){
 
-        console.error(error);
+        console.error("Access verification:",error);
 
-        window.location.href =
-            "login.html";
+        clearLogin();
+
+        alert(error.message || "Unable to verify admin access.");
+
+        window.location.href = "login.html";
 
     }
 
@@ -313,182 +338,175 @@ async function checkAdmin(){
 ========================= */
 
 const form =
-    document.getElementById(
-        "contestForm"
-    );
+document.getElementById("contestForm");
+
+form.addEventListener("submit", async function(e){
+
+    e.preventDefault();
+
+    const errorMessage =
+        document.getElementById("errorMessage");
+
+    const successMessage =
+        document.getElementById("successMessage");
+
+    const createButton =
+        document.getElementById("createButton");
+
+    errorMessage.textContent = "";
+    successMessage.textContent = "";
+
+    const contestName =
+        document.getElementById("contestName").value.trim();
+
+    const organizer =
+        document.getElementById("organizer").value.trim();
+
+    const startDate =
+        document.getElementById("startDate").value;
+
+    const endDate =
+        document.getElementById("endDate").value;
+
+    const description =
+        document.getElementById("description").value.trim();
 
 
-form.addEventListener(
-    "submit",
-    async function(e){
+    /* VALIDATE DATES */
 
-        e.preventDefault();
+    if(endDate < startDate){
+
+        errorMessage.textContent =
+            "End date cannot be earlier than start date.";
+
+        return;
+    }
 
 
-        const organization =
-            localStorage.getItem(
-                "vbc_organization_name"
+    /* CHECK SAVED ACCESS */
+
+    if(!accessToken || !organizationId){
+
+        errorMessage.textContent =
+            "Your organization login is missing. Please log in again.";
+
+        return;
+    }
+
+
+    createButton.disabled = true;
+    createButton.textContent = "Creating Contest...";
+
+
+    try{
+
+        /* VERIFY ORGANIZATION AGAIN */
+
+        const verifyResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
+            {
+                method:"POST",
+
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
+                },
+
+                body:JSON.stringify({
+                    p_organization_name:organizationName
+                })
+            }
+        );
+
+        const verifiedOrganization =
+            await verifyResponse.json();
+
+        if(
+            !verifyResponse.ok ||
+            !verifiedOrganization ||
+            verifiedOrganization.organization_id !== organizationId
+        ){
+
+            throw new Error(
+                "Organization verification failed. Please log in again."
             );
-
-
-        if(!organization){
-
-            alert(
-                "Organization information is missing. Please login again."
-            );
-
-            window.location.href =
-                "login.html";
-
-            return;
-
         }
 
 
+        /* PREPARE CONTEST */
+
         const contest = {
 
-            name:
-                document.getElementById(
-                    "contestName"
-                ).value.trim(),
+            name:contestName,
 
-            organizer:
-                document.getElementById(
-                    "organizer"
-                ).value.trim(),
+            organizer:organizer,
 
-            start_date:
-                document.getElementById(
-                    "startDate"
-                ).value,
+            start_date:startDate,
 
-            end_date:
-                document.getElementById(
-                    "endDate"
-                ).value,
+            end_date:endDate,
 
-            description:
-                document.getElementById(
-                    "description"
-                ).value.trim(),
+            description:description,
 
             organization_name:
-                organization
+                verifiedOrganization.organization_name,
+
+            organization_id:
+                verifiedOrganization.organization_id
 
         };
 
 
-        const createButton =
-            document.getElementById(
-                "createButton"
-            );
+        /* INSERT CONTEST */
 
+        const response = await fetch(
+            SUPABASE_URL + "/rest/v1/contests",
+            {
+                method:"POST",
 
-        const errorMessage =
-            document.getElementById(
-                "errorMessage"
-            );
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken,
+                    "Prefer":"return=representation"
+                },
 
-
-        errorMessage.textContent =
-            "";
-
-
-        createButton.disabled =
-            true;
-
-
-        createButton.textContent =
-            "Creating Contest...";
-
-
-        try{
-
-            const response =
-                await fetch(
-
-                    SUPABASE_URL +
-                    "/rest/v1/contests",
-
-                    {
-
-                        method:"POST",
-
-                        headers:{
-
-                            "Content-Type":
-                                "application/json",
-
-                            "apikey":
-                                SUPABASE_KEY,
-
-                            "Authorization":
-                                "Bearer " +
-                                SUPABASE_KEY,
-
-                            "Prefer":
-                                "return=minimal"
-
-                        },
-
-                        body:
-                            JSON.stringify(
-                                contest
-                            )
-
-                    }
-
-                );
-
-
-            if(!response.ok){
-
-                const error =
-                    await response.text();
-
-
-                errorMessage.textContent =
-                    "Supabase Error: " +
-                    error;
-
-
-                console.error(error);
-
-                return;
-
+                body:JSON.stringify(contest)
             }
+        );
 
 
-            alert(
-                "Contest Created Successfully!"
+        const resultText = await response.text();
+
+        if(!response.ok){
+
+            throw new Error(
+                "Supabase Error: " + resultText
             );
-
-
-            form.reset();
-
-
-        }catch(error){
-
-            console.error(error);
-
-
-            errorMessage.textContent =
-                "Connection error: " +
-                error.message;
-
-
-        }finally{
-
-            createButton.disabled =
-                false;
-
-            createButton.textContent =
-                "Create Contest";
-
         }
 
+
+        successMessage.textContent =
+            "Contest created successfully!";
+
+        form.reset();
+
+
+    }catch(error){
+
+        console.error("Contest creation error:",error);
+
+        errorMessage.textContent =
+            error.message || "Unable to create contest.";
+
+    }finally{
+
+        createButton.disabled = false;
+        createButton.textContent = "Create Contest";
+
     }
-);
+
+});
 
 
 /* =========================
@@ -499,7 +517,5 @@ checkAdmin();
 
 </script>
 
-
 </body>
-
 </html>
