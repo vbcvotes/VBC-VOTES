@@ -1,22 +1,18 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Register Contestant | VBC Votes</title>
 
 <style>
-
 body{
     font-family:Arial,sans-serif;
     background:#eef3ff;
     margin:0;
     padding:20px;
 }
-
 .container{
     max-width:500px;
     margin:auto;
@@ -25,12 +21,10 @@ body{
     border-radius:10px;
     box-shadow:0 0 10px rgba(0,0,0,.2);
 }
-
 h1{
     text-align:center;
     color:#003399;
 }
-
 .organization{
     text-align:center;
     background:#eef6ff;
@@ -40,9 +34,7 @@ h1{
     color:#0057B8;
     font-weight:bold;
 }
-
-input,
-select{
+input,select{
     width:100%;
     padding:12px;
     margin:10px 0;
@@ -50,7 +42,6 @@ select{
     border-radius:5px;
     box-sizing:border-box;
 }
-
 button{
     width:100%;
     padding:12px;
@@ -61,15 +52,12 @@ button{
     font-size:16px;
     cursor:pointer;
 }
-
 button:hover{
     background:#004bcc;
 }
-
 button:disabled{
     background:#999;
 }
-
 a{
     display:block;
     margin-top:20px;
@@ -78,127 +66,73 @@ a{
     color:#003399;
     font-weight:bold;
 }
-
 #loading{
     text-align:center;
     padding:40px;
     font-size:18px;
 }
-
+#message{
+    color:#b00020;
+    text-align:center;
+    font-size:14px;
+    margin:10px 0;
+}
 </style>
-
 </head>
-
 
 <body>
 
+<div id="loading">Checking admin access...</div>
 
-<div id="loading">
-Checking admin access...
-</div>
+<div class="container" id="contestantPage" style="display:none;">
 
+    <h1>Register Contestant</h1>
 
-<div
-    class="container"
-    id="contestantPage"
-    style="display:none;"
->
+    <div class="organization" id="organizationDisplay"></div>
 
+    <div id="message"></div>
 
-<h1>
-Register Contestant
-</h1>
+    <form id="contestantForm">
 
+        <input type="text" id="name"
+        placeholder="Contestant Name" required>
 
-<div
-    class="organization"
-    id="organizationDisplay">
-</div>
+        <input type="text" id="phone"
+        placeholder="Phone Number" required>
 
+        <input type="email" id="email"
+        placeholder="Email Address" required>
 
-<form id="contestantForm">
+        <select id="contest" required>
+            <option value="">Loading contests...</option>
+        </select>
 
+        <input type="file" id="photo"
+        accept="image/*" required>
 
-<input
-    type="text"
-    id="name"
-    placeholder="Contestant Name"
-    required
->
+        <button type="submit" id="registerButton">
+            Register Contestant
+        </button>
 
+    </form>
 
-<input
-    type="text"
-    id="phone"
-    placeholder="Phone Number"
-    required
->
-
-
-<input
-    type="email"
-    id="email"
-    placeholder="Email Address"
-    required
->
-
-
-<select
-    id="contest"
-    required
->
-
-<option value="">
-Select Contest
-</option>
-
-</select>
-
-
-<input
-    type="file"
-    id="photo"
-    accept="image/*"
-    required
->
-
-
-<button
-    type="submit"
-    id="registerButton"
->
-
-Register Contestant
-
-</button>
-
-
-</form>
-
-
-<a href="dashboard.html">
-← Back to Dashboard
-</a>
-
+    <a href="dashboard.html">← Back to Dashboard</a>
 
 </div>
-
 
 <script>
 
-
 /* =========================
-   SUPABASE
+   SUPABASE SETTINGS
 ========================= */
 
 const SUPABASE_URL =
-    "https://dwedhbcsgfdqvurgnuvf.supabase.co";
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
 
 const SUPABASE_KEY =
-    "sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
-const BUCKET =
-    "contestant-photos";
+const BUCKET = "contestant-photos";
 
 
 /* =========================
@@ -206,125 +140,193 @@ const BUCKET =
 ========================= */
 
 const contestSelect =
-    document.getElementById("contest");
+document.getElementById("contest");
 
 const form =
-    document.getElementById("contestantForm");
+document.getElementById("contestantForm");
 
 const registerButton =
-    document.getElementById("registerButton");
+document.getElementById("registerButton");
 
 const organizationDisplay =
-    document.getElementById("organizationDisplay");
+document.getElementById("organizationDisplay");
+
+const message =
+document.getElementById("message");
 
 
 /* =========================
-   ADMIN AUTHENTICATION
+   SESSION DETAILS
 ========================= */
 
-async function checkAdmin(){
-
-    const token =
-        localStorage.getItem(
-            "vbc_access_token"
-        );
-
-    const organization =
-        localStorage.getItem(
-            "vbc_organization_name"
-        );
+let accessToken = null;
+let organizationId = null;
+let organizationName = null;
 
 
-    if(!token || !organization){
+/* =========================
+   SHOW MESSAGE
+========================= */
 
-        window.location.href =
-            "login.html";
+function showMessage(text){
 
-        return;
+    message.textContent = text;
+
+}
+
+
+/* =========================
+   CLEAR LOGIN DETAILS
+========================= */
+
+function clearLogin(){
+
+    localStorage.removeItem("vbc_access_token");
+    localStorage.removeItem("vbc_refresh_token");
+    localStorage.removeItem("vbc_user_email");
+    localStorage.removeItem("vbc_organization_name");
+    localStorage.removeItem("vbc_organization_id");
+    localStorage.removeItem("vbc_user_id");
+
+}
+
+
+/* =========================
+   VERIFY ADMIN AND ORGANIZATION
+========================= */
+
+async function verifyAdmin(){
+
+    accessToken =
+    localStorage.getItem("vbc_access_token");
+
+    const savedOrganization =
+    localStorage.getItem("vbc_organization_name");
+
+    const savedOrganizationId =
+    localStorage.getItem("vbc_organization_id");
+
+    const savedUserId =
+    localStorage.getItem("vbc_user_id");
+
+
+    if(!accessToken || !savedOrganization || !savedOrganizationId){
+
+        window.location.href = "login.html";
+        return false;
 
     }
 
 
     try{
 
-        const response =
-            await fetch(
+        /* VERIFY SUPABASE USER */
 
-                SUPABASE_URL +
-                "/auth/v1/user",
-
-                {
-
-                    method:"GET",
-
-                    headers:{
-
-                        "apikey":
-                            SUPABASE_KEY,
-
-                        "Authorization":
-                            "Bearer " +
-                            token
-
-                    }
-
+        const userResponse = await fetch(
+            SUPABASE_URL + "/auth/v1/user",
+            {
+                method:"GET",
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
                 }
+            }
+        );
 
-            );
 
+        if(!userResponse.ok){
 
-        if(!response.ok){
-
-            localStorage.removeItem(
-                "vbc_access_token"
-            );
-
-            localStorage.removeItem(
-                "vbc_refresh_token"
-            );
-
-            localStorage.removeItem(
-                "vbc_user_email"
-            );
-
-            localStorage.removeItem(
-                "vbc_organization_name"
-            );
-
-            window.location.href =
-                "login.html";
-
-            return;
+            clearLogin();
+            window.location.href = "login.html";
+            return false;
 
         }
 
 
+        const user = await userResponse.json();
+
+
+        if(savedUserId && user.id !== savedUserId){
+
+            clearLogin();
+            window.location.href = "login.html";
+            return false;
+
+        }
+
+
+        /* VERIFY ORGANIZATION MEMBERSHIP */
+
+        const organizationResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
+            {
+                method:"POST",
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
+                },
+                body:JSON.stringify({
+                    p_organization_name:savedOrganization
+                })
+            }
+        );
+
+
+        if(!organizationResponse.ok){
+
+            const error = await organizationResponse.text();
+
+            throw new Error(
+                "Organization verification failed: " + error
+            );
+
+        }
+
+
+        const organizationData =
+        await organizationResponse.json();
+
+
+        if(
+            !organizationData ||
+            !organizationData.organization_id ||
+            organizationData.organization_id !== savedOrganizationId
+        ){
+
+            clearLogin();
+            alert("Your organization membership could not be verified. Please log in again.");
+            window.location.href = "login.html";
+            return false;
+
+        }
+
+
+        accessToken =
+        localStorage.getItem("vbc_access_token");
+
+        organizationId =
+        organizationData.organization_id;
+
+        organizationName =
+        organizationData.organization_name;
+
+
         organizationDisplay.textContent =
-            "Organization: " +
-            organization;
+        "Organization: " + organizationName;
 
 
-        document.getElementById(
-            "loading"
-        ).style.display =
-            "none";
-
-
-        document.getElementById(
-            "contestantPage"
-        ).style.display =
-            "block";
-
-
-        loadContests();
+        return true;
 
 
     }catch(error){
 
         console.error(error);
 
-        window.location.href =
-            "login.html";
+        document.getElementById("loading").textContent =
+        error.message;
+
+        return false;
 
     }
 
@@ -337,107 +339,71 @@ async function checkAdmin(){
 
 async function loadContests(){
 
-    const organization =
-        localStorage.getItem(
-            "vbc_organization_name"
-        );
+    contestSelect.innerHTML =
+    '<option value="">Loading contests...</option>';
 
 
     try{
 
-        const response =
-            await fetch(
-
-                SUPABASE_URL +
-
-                "/rest/v1/contests" +
-
-                "?select=id,name" +
-
-                "&organization_name=eq." +
-
-                encodeURIComponent(
-                    organization
-                ) +
-
-                "&order=id.asc",
-
-                {
-
-                    method:"GET",
-
-                    headers:{
-
-                        "apikey":
-                            SUPABASE_KEY,
-
-                        "Authorization":
-                            "Bearer " +
-                            SUPABASE_KEY
-
-                    }
-
+        const response = await fetch(
+            SUPABASE_URL +
+            "/rest/v1/contests" +
+            "?select=id,name,organization_id" +
+            "&organization_id=eq." +
+            encodeURIComponent(organizationId) +
+            "&order=created_at.desc",
+            {
+                method:"GET",
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
                 }
-
-            );
+            }
+        );
 
 
         if(!response.ok){
 
-            const error =
-                await response.text();
+            const error = await response.text();
 
-            alert(
-                "Could not load contests:\n" +
-                error
-            );
-
-            return;
+            throw new Error(error);
 
         }
 
 
-        const contests =
-            await response.json();
+        const contests = await response.json();
 
 
         contestSelect.innerHTML =
-            '<option value="">Select Contest</option>';
+        '<option value="">Select Contest</option>';
 
 
-        contests.forEach(
-            function(contest){
+        contests.forEach(function(contest){
 
-                const option =
-                    document.createElement(
-                        "option"
-                    );
+            const option = document.createElement("option");
 
+            option.value = contest.id;
 
-                option.value =
-                    contest.id;
+            option.textContent = contest.name;
 
+            option.dataset.name = contest.name;
 
-                option.textContent =
-                    contest.name;
+            option.dataset.organizationId =
+            contest.organization_id;
 
+            contestSelect.appendChild(option);
 
-                option.dataset.name =
-                    contest.name;
-
-
-                contestSelect.appendChild(
-                    option
-                );
-
-            }
-        );
+        });
 
 
         if(contests.length === 0){
 
             contestSelect.innerHTML =
-                '<option value="">No contests found</option>';
+            '<option value="">No contests found for your organization</option>';
+
+            showMessage(
+                "Please create a contest before registering contestants."
+            );
 
         }
 
@@ -446,8 +412,11 @@ async function loadContests(){
 
         console.error(error);
 
-        alert(
-            "Connection error while loading contests."
+        contestSelect.innerHTML =
+        '<option value="">Could not load contests</option>';
+
+        showMessage(
+            "Could not load contests: " + error.message
         );
 
     }
@@ -459,65 +428,54 @@ async function loadContests(){
    REGISTER CONTESTANT
 ========================= */
 
-form.addEventListener(
-    "submit",
-    async function(event){
+form.addEventListener("submit", async function(event){
 
-        event.preventDefault();
+    event.preventDefault();
+
+    registerButton.disabled = true;
+
+    registerButton.textContent = "Verifying...";
+
+    showMessage("");
 
 
-        const organization =
-            localStorage.getItem(
-                "vbc_organization_name"
+    try{
+
+        /* VERIFY MEMBERSHIP AGAIN */
+
+        const verified = await verifyAdmin();
+
+        if(!verified){
+
+            throw new Error(
+                "Your login or organization membership could not be verified."
             );
+
+        }
 
 
         const name =
-            document.getElementById(
-                "name"
-            ).value.trim();
-
+        document.getElementById("name").value.trim();
 
         const phone =
-            document.getElementById(
-                "phone"
-            ).value.trim();
-
+        document.getElementById("phone").value.trim();
 
         const email =
-            document.getElementById(
-                "email"
-            ).value.trim();
+        document.getElementById("email").value.trim();
 
-
-        const contestId =
-            contestSelect.value;
-
+        const contestId = contestSelect.value;
 
         const selectedOption =
-            contestSelect.options[
-                contestSelect.selectedIndex
-            ];
-
+        contestSelect.options[contestSelect.selectedIndex];
 
         const contestName =
-            selectedOption
-            ? selectedOption.dataset.name
-            : "";
-
-
-        const photoInput =
-            document.getElementById(
-                "photo"
-            );
-
+        selectedOption ? selectedOption.dataset.name : "";
 
         const photo =
-            photoInput.files[0];
+        document.getElementById("photo").files[0];
 
 
         if(
-            !organization ||
             !name ||
             !phone ||
             !email ||
@@ -526,237 +484,217 @@ form.addEventListener(
             !photo
         ){
 
-            alert(
-                "Please fill in all the required fields."
+            throw new Error(
+                "Please fill in all required fields."
             );
-
-            return;
 
         }
 
 
-        registerButton.disabled =
-            true;
+        if(!photo.type.startsWith("image/")){
+
+            throw new Error("Please select a valid image.");
+
+        }
+
+
+        if(photo.size > 5 * 1024 * 1024){
+
+            throw new Error(
+                "Photo is too large. Please select an image below 5MB."
+            );
+
+        }
+
+
+        /* VERIFY SELECTED CONTEST */
+
+        if(
+            selectedOption.dataset.organizationId !== organizationId
+        ){
+
+            throw new Error(
+                "This contest does not belong to your organization."
+            );
+
+        }
+
+
+        /* CREATE UNIQUE PHOTO NAME */
+
+        const fileExtension =
+        photo.name.split(".").pop().toLowerCase();
+
+        const fileName =
+        Date.now() + "-" +
+        Math.random().toString(36).substring(2,10) +
+        "." + fileExtension;
+
+
+        /* ORGANIZATION-SPECIFIC STORAGE PATH */
+
+        const storagePath =
+        organizationId + "/" + fileName;
+
+
+        /* UPLOAD PHOTO */
+
+        registerButton.textContent = "Uploading photo...";
+
+
+        const uploadResponse = await fetch(
+            SUPABASE_URL +
+            "/storage/v1/object/" +
+            BUCKET + "/" +
+            storagePath.split("/").map(encodeURIComponent).join("/"),
+            {
+                method:"POST",
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken,
+                    "Content-Type":photo.type,
+                    "x-upsert":"false"
+                },
+                body:photo
+            }
+        );
+
+
+        if(!uploadResponse.ok){
+
+            const error = await uploadResponse.text();
+
+            throw new Error(
+                "Photo upload failed: " + error
+            );
+
+        }
+
+
+        /* PUBLIC PHOTO URL */
+
+        const photoUrl =
+        SUPABASE_URL +
+        "/storage/v1/object/public/" +
+        BUCKET + "/" +
+        storagePath.split("/").map(encodeURIComponent).join("/");
+
+
+        /* CONTESTANT INFORMATION */
+
+        const contestant = {
+
+            name:name,
+
+            phone:phone,
+
+            email:email,
+
+            contest:contestName,
+
+            contest_id:contestId,
+
+            organization_id:organizationId,
+
+            organization_name:organizationName,
+
+            photo:photoUrl,
+
+            photo_url:photoUrl,
+
+            votes:0
+
+        };
+
+
+        /* SAVE CONTESTANT */
+
+        registerButton.textContent = "Saving contestant...";
+
+
+        const saveResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/contestants",
+            {
+                method:"POST",
+                headers:{
+                    "Content-Type":"application/json",
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken,
+                    "Prefer":"return=representation"
+                },
+                body:JSON.stringify(contestant)
+            }
+        );
+
+
+        const saveText = await saveResponse.text();
+
+
+        if(!saveResponse.ok){
+
+            throw new Error(
+                "Contestant could not be saved: " + saveText
+            );
+
+        }
+
+
+        alert("Contestant Registered Successfully!");
+
+
+        form.reset();
+
+        await loadContests();
+
+
+    }catch(error){
+
+        console.error(error);
+
+        alert(error.message);
+
+    }finally{
+
+        registerButton.disabled = false;
 
         registerButton.textContent =
-            "Registering...";
-
-
-        try{
-
-
-            /* =========================
-               CREATE PHOTO NAME
-            ========================= */
-
-            const fileExtension =
-                photo.name
-                .split(".")
-                .pop()
-                .toLowerCase();
-
-
-            const fileName =
-                Date.now() +
-                "-" +
-                Math.random()
-                    .toString(36)
-                    .substring(2,10) +
-                "." +
-                fileExtension;
-
-
-            /* =========================
-               UPLOAD PHOTO
-            ========================= */
-
-            const uploadResponse =
-                await fetch(
-
-                    SUPABASE_URL +
-                    "/storage/v1/object/" +
-                    BUCKET +
-                    "/" +
-                    fileName,
-
-                    {
-
-                        method:"POST",
-
-                        headers:{
-
-                            "apikey":
-                                SUPABASE_KEY,
-
-                            "Authorization":
-                                "Bearer " +
-                                SUPABASE_KEY,
-
-                            "Content-Type":
-                                photo.type,
-
-                            "x-upsert":
-                                "false"
-
-                        },
-
-                        body:photo
-
-                    }
-
-                );
-
-
-            if(!uploadResponse.ok){
-
-                const error =
-                    await uploadResponse.text();
-
-                alert(
-                    "Photo upload failed:\n" +
-                    error
-                );
-
-                return;
-
-            }
-
-
-            /* =========================
-               PHOTO URL
-            ========================= */
-
-            const photoUrl =
-                SUPABASE_URL +
-                "/storage/v1/object/public/" +
-                BUCKET +
-                "/" +
-                fileName;
-
-
-            /* =========================
-               CONTESTANT DATA
-            ========================= */
-
-            const contestant = {
-
-                name:name,
-
-                phone:phone,
-
-                email:email,
-
-                contest:contestName,
-
-                contest_id:contestId,
-
-                organization_name:
-                    organization,
-
-                photo:photoUrl,
-
-                votes:0
-
-            };
-
-
-            /* =========================
-               SAVE CONTESTANT
-            ========================= */
-
-            const saveResponse =
-                await fetch(
-
-                    SUPABASE_URL +
-                    "/rest/v1/contestants",
-
-                    {
-
-                        method:"POST",
-
-                        headers:{
-
-                            "Content-Type":
-                                "application/json",
-
-                            "apikey":
-                                SUPABASE_KEY,
-
-                            "Authorization":
-                                "Bearer " +
-                                SUPABASE_KEY,
-
-                            "Prefer":
-                                "return=representation"
-
-                        },
-
-                        body:
-                            JSON.stringify(
-                                contestant
-                            )
-
-                    }
-
-                );
-
-
-            const saveText =
-                await saveResponse.text();
-
-
-            if(!saveResponse.ok){
-
-                alert(
-                    "Contestant could not be saved:\n\n" +
-                    saveText
-                );
-
-                return;
-
-            }
-
-
-            alert(
-                "Contestant Registered Successfully!"
-            );
-
-
-            form.reset();
-
-
-        }catch(error){
-
-            console.error(error);
-
-            alert(
-                "Connection error:\n\n" +
-                error.message
-            );
-
-        }finally{
-
-            registerButton.disabled =
-                false;
-
-            registerButton.textContent =
-                "Register Contestant";
-
-        }
+        "Register Contestant";
 
     }
-);
+
+});
 
 
 /* =========================
-   START
+   START PAGE
 ========================= */
 
-checkAdmin();
+async function startPage(){
+
+    const verified = await verifyAdmin();
+
+    if(!verified){
+
+        return;
+
+    }
+
+
+    document.getElementById("loading").style.display =
+    "none";
+
+    document.getElementById("contestantPage").style.display =
+    "block";
+
+
+    await loadContests();
+
+}
+
+
+startPage();
 
 </script>
 
-
 </body>
-
 </html>
