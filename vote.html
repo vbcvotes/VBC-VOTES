@@ -1163,7 +1163,22 @@ payButton.addEventListener(
             return;
 
         }
+/* PHONE NUMBER VALIDATION */
 
+const normalizedPhone = phone.replace(/[\s()-]/g, "");
+
+const validNigerianPhone =
+/^(?:0[789]\d{9}|[789]\d{9}|\+?234[789]\d{9})$/;
+
+if(!validNigerianPhone.test(normalizedPhone)){
+
+    alert("Please enter a valid Nigerian phone number.");
+
+    voterPhone.focus();
+
+    return;
+
+}
 
         if(!Number.isSafeInteger(votes) || votes < 1){
 
