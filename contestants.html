@@ -4,198 +4,137 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VBC Votes - Contestants</title>
+<title>VBC Votes - Manage Contestants</title>
 
 <style>
+*{box-sizing:border-box}
 body{
     font-family:Arial,sans-serif;
     background:#eef3ff;
     margin:0;
     padding:20px;
 }
-.container{
-    max-width:600px;
-    margin:auto;
-}
-h1{
-    text-align:center;
-    color:#003399;
-}
+.container{max-width:650px;margin:auto}
+h1{text-align:center;color:#003399}
 #contestSelect{
-    width:100%;
-    padding:12px;
-    margin-bottom:20px;
-    border:1px solid #ccc;
-    border-radius:6px;
-    box-sizing:border-box;
-    background:white;
+    width:100%;padding:12px;margin-bottom:20px;
+    border:1px solid #ccc;border-radius:6px;background:white;
 }
 .contestant{
-    background:white;
-    padding:20px;
-    margin-bottom:20px;
-    border-radius:10px;
-    box-shadow:0 0 10px rgba(0,0,0,.15);
+    background:white;padding:20px;margin-bottom:20px;
+    border-radius:10px;box-shadow:0 0 10px rgba(0,0,0,.12);
 }
 .contestant img{
-    display:block;
-    width:150px;
-    height:150px;
-    object-fit:cover;
-    margin:0 auto 15px;
-    border-radius:8px;
+    display:block;width:150px;height:150px;
+    object-fit:cover;margin:0 auto 15px;border-radius:8px;
 }
-.contestant h3{
-    color:#003399;
-    text-align:center;
-}
-.contestant p{
-    line-height:1.5;
-    overflow-wrap:anywhere;
-}
+.contestant h3{text-align:center;color:#003399}
+.contestant p{line-height:1.5;overflow-wrap:anywhere}
 .organization{
-    background:#eef6ff;
-    padding:10px;
-    border-radius:6px;
-    margin-bottom:15px;
-    text-align:center;
-    color:#0057B8;
+    background:#eef6ff;padding:12px;border-radius:6px;
+    margin-bottom:15px;text-align:center;color:#0057B8;
     font-weight:bold;
 }
+button{
+    border:0;border-radius:6px;padding:12px;
+    font-size:15px;cursor:pointer;margin:5px 3px;
+}
+.editBtn{background:#0066ff;color:white}
+.deleteBtn{background:#d62828;color:white}
+.saveBtn{background:#16834a;color:white;width:100%}
+.cancelBtn{background:#777;color:white}
 .back{
-    display:block;
-    width:100%;
-    padding:12px;
-    background:#0066ff;
-    color:white;
-    border:none;
-    border-radius:5px;
-    font-size:16px;
-    text-align:center;
-    text-decoration:none;
-    box-sizing:border-box;
+    display:block;width:100%;padding:12px;
+    background:#0066ff;color:white;border-radius:5px;
+    font-size:16px;text-align:center;text-decoration:none;
     margin-top:20px;
 }
-#loading{
-    text-align:center;
-    padding:40px;
-    font-size:18px;
+.editForm{
+    background:#f3f7ff;padding:15px;
+    border-radius:8px;margin-top:15px;
 }
-#contestantList{
-    min-height:40px;
+.editForm label{display:block;font-weight:bold;margin-top:12px}
+.editForm input{
+    width:100%;padding:11px;margin-top:6px;
+    border:1px solid #ccc;border-radius:5px;
 }
+.message{padding:12px;border-radius:6px;margin:12px 0}
+.error{background:#ffe5e5;color:#a00000}
+.success{background:#e4f8e9;color:#12652d}
+#loading{text-align:center;padding:40px;font-size:18px}
 </style>
 </head>
 
 <body>
 
-<div id="loading">Checking admin access...</div>
+<div id="loading">Checking organisation access...</div>
 
-<div class="container" id="contestantsPage" style="display:none;">
+<div class="container" id="page" style="display:none">
 
-    <h1>Registered Contestants</h1>
+<h1>Manage Contestants</h1>
 
-    <div class="organization">
-        🏢 Organization:
-        <span id="organizationName"></span>
-    </div>
+<div class="organization">
+🏢 Organization: <span id="organizationName"></span>
+</div>
 
-    <select id="contestSelect">
-        <option value="">Loading contests...</option>
-    </select>
+<select id="contestSelect">
+<option value="">Loading contests...</option>
+</select>
 
-    <div id="selectedContestInfo" style="display:none;">
+<div id="contestInfo" class="organization" style="display:none">
+🏆 Contest: <span id="contestName"></span>
+</div>
 
-        <div class="organization">
-            🏆 Contest:
-            <span id="selectedContestName"></span>
-        </div>
+<div id="message"></div>
+<div id="contestantList">Please select a contest.</div>
 
-    </div>
-
-    <div id="contestantList">
-        <p>Please select a contest.</p>
-    </div>
-
-    <a class="back" href="dashboard.html">
-        ← Back to Dashboard
-    </a>
+<a class="back" href="dashboard.html">← Back to Dashboard</a>
 
 </div>
 
 <script>
-
-/* =========================
-   SUPABASE SETTINGS
-========================= */
-
 const SUPABASE_URL =
 "https://dwedhbcsgfdqvurgnuvf.supabase.co";
 
 const SUPABASE_KEY =
 "sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
-
-/* =========================
-   PAGE ELEMENTS
-========================= */
-
-const loading =
-document.getElementById("loading");
-
-const contestantsPage =
-document.getElementById("contestantsPage");
-
-const contestSelect =
-document.getElementById("contestSelect");
-
-const contestantList =
-document.getElementById("contestantList");
-
-const selectedContestInfo =
-document.getElementById("selectedContestInfo");
-
-const organizationNameDisplay =
-document.getElementById("organizationName");
-
-const selectedContestName =
-document.getElementById("selectedContestName");
-
-
-/* =========================
-   SESSION INFORMATION
-========================= */
+const loading = document.getElementById("loading");
+const page = document.getElementById("page");
+const contestSelect = document.getElementById("contestSelect");
+const contestantList = document.getElementById("contestantList");
+const organizationNameDisplay = document.getElementById("organizationName");
+const contestInfo = document.getElementById("contestInfo");
+const contestNameDisplay = document.getElementById("contestName");
+const messageBox = document.getElementById("message");
 
 let accessToken = null;
 let organizationId = null;
 let organizationName = null;
 let contests = [];
 
-
-/* =========================
-   CLEAR LOGIN INFORMATION
-========================= */
-
 function clearLogin(){
-
     localStorage.removeItem("vbc_access_token");
     localStorage.removeItem("vbc_refresh_token");
     localStorage.removeItem("vbc_user_email");
     localStorage.removeItem("vbc_organization_name");
     localStorage.removeItem("vbc_organization_id");
     localStorage.removeItem("vbc_user_id");
-
 }
 
+function showMessage(message,type){
+    messageBox.textContent = message;
+    messageBox.className = "message " + type;
+}
 
-/* =========================
-   VERIFY ADMIN ACCESS
-========================= */
+function clearMessage(){
+    messageBox.textContent = "";
+    messageBox.className = "";
+}
 
 async function checkAdmin(){
 
-    accessToken =
-    localStorage.getItem("vbc_access_token");
+    accessToken = localStorage.getItem("vbc_access_token");
 
     const savedOrganization =
     localStorage.getItem("vbc_organization_name");
@@ -206,27 +145,15 @@ async function checkAdmin(){
     const savedUserId =
     localStorage.getItem("vbc_user_id");
 
-
-    if(
-        !accessToken ||
-        !savedOrganization ||
-        !savedOrganizationId
-    ){
-
+    if(!accessToken || !savedOrganization || !savedOrganizationId){
         window.location.href = "login.html";
         return false;
-
     }
 
-
     try{
-
-        /* VERIFY SUPABASE USER */
-
         const userResponse = await fetch(
             SUPABASE_URL + "/auth/v1/user",
             {
-                method:"GET",
                 headers:{
                     "apikey":SUPABASE_KEY,
                     "Authorization":"Bearer " + accessToken
@@ -234,31 +161,21 @@ async function checkAdmin(){
             }
         );
 
-
         if(!userResponse.ok){
-
             clearLogin();
             window.location.href = "login.html";
             return false;
-
         }
-
 
         const user = await userResponse.json();
 
-
         if(savedUserId && user.id !== savedUserId){
-
             clearLogin();
             window.location.href = "login.html";
             return false;
-
         }
 
-
-        /* VERIFY ORGANIZATION MEMBERSHIP */
-
-        const organizationResponse = await fetch(
+        const response = await fetch(
             SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
             {
                 method:"POST",
@@ -273,419 +190,457 @@ async function checkAdmin(){
             }
         );
 
-
-        if(!organizationResponse.ok){
-
-            const error = await organizationResponse.text();
-
-            throw new Error(
-                "Organization verification failed: " + error
-            );
-
+        if(!response.ok){
+            throw new Error("Could not verify organisation access.");
         }
 
-
-        const organizationData =
-        await organizationResponse.json();
-
+        const data = await response.json();
 
         if(
-            !organizationData ||
-            !organizationData.organization_id ||
-            organizationData.organization_id !== savedOrganizationId
+            !data ||
+            !data.organization_id ||
+            data.organization_id !== savedOrganizationId
         ){
-
             clearLogin();
-
-            alert("Organization verification failed. Please log in again.");
-
+            alert("Organisation verification failed. Please log in again.");
             window.location.href = "login.html";
-
             return false;
-
         }
 
-
-        /* SAVE VERIFIED INFORMATION */
-
-        organizationId =
-        organizationData.organization_id;
-
-        organizationName =
-        organizationData.organization_name;
-
-        organizationNameDisplay.textContent =
-        organizationName;
-
+        organizationId = data.organization_id;
+        organizationName = data.organization_name;
+        organizationNameDisplay.textContent = organizationName;
 
         return true;
 
-
     }catch(error){
-
         console.error(error);
-
-        loading.textContent =
-        error.message;
-
+        loading.textContent = error.message;
         return false;
-
     }
-
 }
-
-
-/* =========================
-   LOAD ONLY OWN CONTESTS
-========================= */
 
 async function loadContests(){
 
     contestSelect.innerHTML =
     '<option value="">Loading contests...</option>';
 
-    contestantList.innerHTML =
-    "<p>Loading your contests...</p>";
-
-
     try{
-
         const response = await fetch(
             SUPABASE_URL +
             "/rest/v1/contests" +
-            "?select=id,name,organization_id,organization_name" +
+            "?select=id,name,organization_id" +
             "&organization_id=eq." +
             encodeURIComponent(organizationId) +
             "&order=created_at.desc",
             {
-                method:"GET",
                 headers:{
                     "apikey":SUPABASE_KEY,
-                    "Authorization":"Bearer " + accessToken,
-                    "Accept":"application/json"
+                    "Authorization":"Bearer " + accessToken
                 }
             }
         );
 
-
         if(!response.ok){
-
-            const error = await response.text();
-
-            throw new Error(error);
-
+            throw new Error(await response.text());
         }
 
-
         contests = await response.json();
-
 
         contestSelect.innerHTML =
         '<option value="">Select Contest</option>';
 
-
-        contests.forEach(function(contest){
-
-            const option =
-            document.createElement("option");
-
+        contests.forEach(contest=>{
+            const option = document.createElement("option");
             option.value = contest.id;
-
             option.textContent = contest.name;
-
             contestSelect.appendChild(option);
-
         });
 
-
         if(contests.length === 0){
-
-            contestSelect.innerHTML =
-            '<option value="">No contests found for your organization</option>';
-
-            contestantList.innerHTML =
-            "<p>You have not created any contests yet.</p>";
-
-            return;
-
+            contestantList.textContent =
+            "No contests found for your organisation.";
         }
-
-
-        contestantList.innerHTML =
-        "<p>Please select a contest to view its contestants.</p>";
-
 
     }catch(error){
-
         console.error(error);
-
-        contestSelect.innerHTML =
-        '<option value="">Could not load contests</option>';
-
         contestantList.textContent =
-        "Could not load your contests: " + error.message;
-
+        "Could not load contests: " + error.message;
     }
-
 }
 
-
-/* =========================
-   SHOW SELECTED CONTEST
-========================= */
-
-function showSelectedContestInfo(){
-
-    const contestId = contestSelect.value;
-
-    const selectedContest = contests.find(
-        function(contest){
-            return contest.id === contestId;
-        }
-    );
-
-
-    if(!selectedContest){
-
-        selectedContestInfo.style.display = "none";
-
-        return;
-
-    }
-
-
-    selectedContestName.textContent =
-    selectedContest.name;
-
-    selectedContestInfo.style.display = "block";
-
+function getSelectedContest(){
+    return contests.find(c=>c.id === contestSelect.value);
 }
-
-
-/* =========================
-   LOAD ORGANIZATION CONTESTANTS
-========================= */
 
 async function loadContestants(){
 
-    const selectedContestId =
-    contestSelect.value;
+    clearMessage();
 
+    const selectedContest = getSelectedContest();
 
-    if(!selectedContestId){
-
-        contestantList.innerHTML =
-        "<p>Please select a contest.</p>";
-
+    if(!selectedContest){
+        contestInfo.style.display = "none";
+        contestantList.textContent = "Please select a contest.";
         return;
-
     }
 
+    if(selectedContest.organization_id !== organizationId){
+        contestantList.textContent = "Access denied.";
+        return;
+    }
 
-    /* CONFIRM CONTEST BELONGS TO THIS ORGANIZATION */
+    contestNameDisplay.textContent = selectedContest.name;
+    contestInfo.style.display = "block";
+    contestantList.textContent = "Loading contestants...";
 
-    const selectedContest = contests.find(
-        function(contest){
-            return contest.id === selectedContestId;
+    try{
+        const response = await fetch(
+            SUPABASE_URL +
+            "/rest/v1/contestants" +
+            "?select=id,name,phone,email,contest_id,contest,photo,photo_url,votes" +
+            "&contest_id=eq." +
+            encodeURIComponent(selectedContest.id) +
+            "&organization_id=eq." +
+            encodeURIComponent(organizationId) +
+            "&order=created_at.asc",
+            {
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + accessToken
+                }
+            }
+        );
+
+        if(!response.ok){
+            throw new Error(await response.text());
         }
+
+        const contestants = await response.json();
+
+        contestantList.innerHTML = "";
+
+        if(contestants.length === 0){
+            contestantList.textContent =
+            "No contestants registered for this contest yet.";
+            return;
+        }
+
+        contestants.forEach(contestant=>{
+            const card = document.createElement("div");
+            card.className = "contestant";
+
+            const photoUrl = contestant.photo_url || contestant.photo;
+
+            if(photoUrl){
+                const image = document.createElement("img");
+                image.src = photoUrl;
+                image.alt = "Contestant photo";
+                image.loading = "lazy";
+                card.appendChild(image);
+            }
+
+            const heading = document.createElement("h3");
+            heading.textContent = contestant.name || "Unnamed Contestant";
+            card.appendChild(heading);
+
+            function addDetail(label,value){
+                const p = document.createElement("p");
+                const strong = document.createElement("strong");
+                strong.textContent = label + ": ";
+                p.appendChild(strong);
+                p.appendChild(document.createTextNode(
+                    value === null || value === undefined || value === ""
+                    ? "Not provided"
+                    : String(value)
+                ));
+                card.appendChild(p);
+            }
+
+            addDetail("Email",contestant.email);
+            addDetail("Phone",contestant.phone);
+            addDetail("Votes",contestant.votes ?? 0);
+
+            const editButton = document.createElement("button");
+            editButton.className = "editBtn";
+            editButton.textContent = "Edit Contestant";
+            editButton.onclick = ()=>showEditForm(card,contestant);
+
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "deleteBtn";
+            deleteButton.textContent = "Delete Contestant";
+            deleteButton.onclick = ()=>deleteContestant(contestant);
+
+            card.appendChild(editButton);
+            card.appendChild(deleteButton);
+
+            contestantList.appendChild(card);
+        });
+
+    }catch(error){
+        console.error(error);
+        contestantList.textContent =
+        "Could not load contestants: " + error.message;
+    }
+}
+
+function showEditForm(card,contestant){
+
+    if(card.querySelector(".editForm")) return;
+
+    const form = document.createElement("div");
+    form.className = "editForm";
+
+    const title = document.createElement("h3");
+    title.textContent = "Edit Contestant";
+    form.appendChild(title);
+
+    function createInput(labelText,value,type="text"){
+        const label = document.createElement("label");
+        label.textContent = labelText;
+
+        const input = document.createElement("input");
+        input.type = type;
+        input.value = value || "";
+
+        label.appendChild(input);
+        form.appendChild(label);
+
+        return input;
+    }
+
+    const nameInput = createInput("Contestant Name",contestant.name);
+    const phoneInput = createInput("Phone Number",contestant.phone);
+    const emailInput = createInput("Email Address",contestant.email,"email");
+    const photoInput = createInput("Change Photo (optional)","","file");
+
+    photoInput.accept = "image/*";
+
+    const note = document.createElement("p");
+    note.textContent =
+    "Leave the photo field empty if you do not want to change the photo.";
+    form.appendChild(note);
+
+    const saveButton = document.createElement("button");
+    saveButton.className = "saveBtn";
+    saveButton.textContent = "Save Changes";
+
+    const cancelButton = document.createElement("button");
+    cancelButton.className = "cancelBtn";
+    cancelButton.textContent = "Cancel";
+
+    cancelButton.onclick = ()=>form.remove();
+
+    saveButton.onclick = async ()=>{
+
+        const name = nameInput.value.trim();
+        const phone = phoneInput.value.trim();
+        const email = emailInput.value.trim();
+
+        if(!name || !phone || !email){
+            alert("Please complete the name, phone and email fields.");
+            return;
+        }
+
+        const normalizedPhone = phone.replace(/[\s()-]/g,"");
+
+        const validNigerianPhone =
+        /^(?:0[789]\d{9}|[789]\d{9}|\+?234[789]\d{9})$/;
+
+        if(!validNigerianPhone.test(normalizedPhone)){
+            alert("Please enter a valid Nigerian phone number.");
+            phoneInput.focus();
+            return;
+        }
+
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+            alert("Please enter a valid email address.");
+            emailInput.focus();
+            return;
+        }
+
+        const file = photoInput.files[0];
+
+        if(file && !file.type.startsWith("image/")){
+            alert("Please select a valid image.");
+            return;
+        }
+
+        if(file && file.size > 5 * 1024 * 1024){
+            alert("Please select an image smaller than 5MB.");
+            return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+
+        try{
+
+            let newPhotoUrl = contestant.photo_url || contestant.photo;
+
+            if(file){
+
+                const extension =
+                (file.name.split(".").pop() || "jpg")
+                .toLowerCase().replace(/[^a-z0-9]/g,"");
+
+                const fileName =
+                organizationId + "/" +
+                crypto.randomUUID() + "." + extension;
+
+                const uploadResponse = await fetch(
+                    SUPABASE_URL +
+                    "/storage/v1/object/contestant-photos/" +
+                    fileName.split("/").map(encodeURIComponent).join("/"),
+                    {
+                        method:"POST",
+                        headers:{
+                            "apikey":SUPABASE_KEY,
+                            "Authorization":"Bearer " + accessToken,
+                            "Content-Type":file.type,
+                            "x-upsert":"false"
+                        },
+                        body:file
+                    }
+                );
+
+                if(!uploadResponse.ok){
+                    throw new Error(
+                        "Photo upload failed: " +
+                        await uploadResponse.text()
+                    );
+                }
+
+                newPhotoUrl =
+                SUPABASE_URL +
+                "/storage/v1/object/public/contestant-photos/" +
+                fileName.split("/").map(encodeURIComponent).join("/");
+            }
+
+            const updateData = {
+                name:name,
+                phone:phone,
+                email:email
+            };
+
+            if(file){
+                updateData.photo = newPhotoUrl;
+                updateData.photo_url = newPhotoUrl;
+            }
+
+            const updateResponse = await fetch(
+                SUPABASE_URL +
+                "/rest/v1/contestants" +
+                "?id=eq." + encodeURIComponent(contestant.id) +
+                "&organization_id=eq." + encodeURIComponent(organizationId),
+                {
+                    method:"PATCH",
+                    headers:{
+                        "apikey":SUPABASE_KEY,
+                        "Authorization":"Bearer " + accessToken,
+                        "Content-Type":"application/json",
+                        "Prefer":"return=minimal"
+                    },
+                    body:JSON.stringify(updateData)
+                }
+            );
+
+            if(!updateResponse.ok){
+                throw new Error(
+                    "Could not save contestant: " +
+                    await updateResponse.text()
+                );
+            }
+
+            showMessage("Contestant updated successfully!","success");
+            await loadContestants();
+
+        }catch(error){
+            console.error(error);
+            alert(error.message);
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Changes";
+        }
+    };
+
+    form.appendChild(saveButton);
+    form.appendChild(cancelButton);
+    card.appendChild(form);
+}
+
+async function deleteContestant(contestant){
+
+    const votes = Number(contestant.votes || 0);
+
+    if(votes > 0){
+        alert(
+            "This contestant has received votes and cannot be deleted."
+        );
+        return;
+    }
+
+    const confirmed = confirm(
+        "Are you sure you want to delete " +
+        contestant.name +
+        "? This action cannot be undone."
     );
 
-
-    if(
-        !selectedContest ||
-        selectedContest.organization_id !== organizationId
-    ){
-
-        contestantList.innerHTML =
-        "<p>Access denied. This contest does not belong to your organization.</p>";
-
-        return;
-
-    }
-
-
-    contestantList.innerHTML =
-    "<p>Loading contestants...</p>";
-
+    if(!confirmed) return;
 
     try{
 
         const response = await fetch(
             SUPABASE_URL +
             "/rest/v1/contestants" +
-            "?select=id,name,phone,email,contest_id,contest,photo,photo_url,votes" +
-            "&contest_id=eq." +
-            encodeURIComponent(selectedContestId) +
-            "&organization_id=eq." +
-            encodeURIComponent(organizationId) +
-            "&order=created_at.asc",
+            "?id=eq." + encodeURIComponent(contestant.id) +
+            "&organization_id=eq." + encodeURIComponent(organizationId) +
+            "&votes=eq.0",
             {
-                method:"GET",
+                method:"DELETE",
                 headers:{
                     "apikey":SUPABASE_KEY,
                     "Authorization":"Bearer " + accessToken,
-                    "Accept":"application/json"
+                    "Prefer":"return=representation"
                 }
             }
         );
 
-
         if(!response.ok){
-
-            const error = await response.text();
-
-            throw new Error(error);
-
+            throw new Error(await response.text());
         }
 
+        const deletedRows = await response.json();
 
-        const contestants =
-        await response.json();
-
-
-        if(contestants.length === 0){
-
-            contestantList.innerHTML =
-            "<p>No contestants have been registered for this contest yet.</p>";
-
-            return;
-
+        if(!deletedRows || deletedRows.length === 0){
+            throw new Error(
+                "No contestant was deleted. The contestant may have received votes or access may have been denied."
+            );
         }
 
-
-        /* BUILD CONTESTANT CARDS SAFELY */
-
-        contestantList.innerHTML = "";
-
-
-        contestants.forEach(function(contestant){
-
-            const card =
-            document.createElement("div");
-
-            card.className = "contestant";
-
-
-            const photoUrl =
-            contestant.photo_url || contestant.photo;
-
-
-            if(photoUrl){
-
-                const image =
-                document.createElement("img");
-
-                image.src = photoUrl;
-
-                image.alt = "Contestant Photo";
-
-                image.loading = "lazy";
-
-                card.appendChild(image);
-
-            }
-
-
-            const heading =
-            document.createElement("h3");
-
-            heading.textContent =
-            contestant.name || "Unnamed Contestant";
-
-            card.appendChild(heading);
-
-
-            function addDetail(label,value){
-
-                const paragraph =
-                document.createElement("p");
-
-                const strong =
-                document.createElement("strong");
-
-                strong.textContent = label + ": ";
-
-                paragraph.appendChild(strong);
-
-                paragraph.appendChild(
-                    document.createTextNode(
-                        value === null || value === undefined || value === ""
-                        ? "Not provided"
-                        : String(value)
-                    )
-                );
-
-                card.appendChild(paragraph);
-
-            }
-
-
-            addDetail("Contest",contestant.contest);
-
-            addDetail("Email",contestant.email);
-
-            addDetail("Phone",contestant.phone);
-
-            addDetail("Votes",contestant.votes ?? 0);
-
-
-            contestantList.appendChild(card);
-
-        });
-
+        showMessage("Contestant deleted successfully.","success");
+        await loadContestants();
 
     }catch(error){
-
         console.error(error);
-
-        contestantList.textContent =
-        "Could not load contestants: " + error.message;
-
+        alert("Could not delete contestant: " + error.message);
     }
-
 }
 
-
-/* =========================
-   CONTEST SELECTION
-========================= */
-
-contestSelect.addEventListener("change",function(){
-
-    showSelectedContestInfo();
-
-    loadContestants();
-
-});
-
-
-/* =========================
-   START PAGE
-========================= */
+contestSelect.addEventListener("change",loadContestants);
 
 async function startPage(){
 
     const verified = await checkAdmin();
 
-    if(!verified){
-
-        return;
-
-    }
-
+    if(!verified) return;
 
     loading.style.display = "none";
-
-    contestantsPage.style.display = "block";
-
+    page.style.display = "block";
 
     await loadContests();
-
 }
 
-
 startPage();
-
 </script>
 
 </body>
