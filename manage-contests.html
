@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Contests | VBC Votes</title>
+
+<style>
+*{
+    box-sizing:border-box;
+}
+body{
+    font-family:Arial,sans-serif;
+    background:#eef3ff;
+    margin:0;
+    padding:20px;
+    color:#17233c;
+}
+.container{
+    max-width:850px;
+    margin:25px auto;
+}
+.header{
+    background:#0b3b75;
+    color:white;
+    padding:25px;
+    border-radius:14px;
+    margin-bottom:20px;
+}
+.header h1{
+    margin:0 0 8px;
+}
+.header p{
+    margin:0;
+    line-height:1.5;
+}
+.card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:15px;
+    box-shadow:0 2px 10px rgba(0,0,0,.06);
+}
+.contest{
+    border:1px solid #dce5f5;
+    padding:18px;
+    border-radius:10px;
+    margin-top:15px;
+}
+.contest h3{
+    color:#0b3b75;
+    margin-top:0;
+}
+.detail{
+    margin:9px 0;
+    line-height:1.5;
+    overflow-wrap:anywhere;
+}
+button,a.button{
+    display:inline-block;
+    background:#1677ff;
+    color:white;
+    border:none;
+    padding:12px 17px;
+    border-radius:7px;
+    text-decoration:none;
+    font-size:14px;
+    cursor:pointer;
+    margin:5px 5px 5px 0;
+}
+button.logout{
+    background:#d93025;
+}
+.status{
+    padding:13px;
+    background:#f1f5ff;
+    border-radius:8px;
+    line-height:1.5;
+}
+.empty{
+    text-align:center;
+    padding:25px;
+    color:#667085;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>Manage Contests</h1>
+        <p>View the contests created under your organisation.</p>
+    </div>
+
+    <div class="card">
+        <h2 id="organizationName">Loading organisation...</h2>
+        <p>Review your existing contests and their details below.</p>
+
+        <div id="message" class="status">
+            Verifying your account...
+        </div>
+
+        <div id="contestList"></div>
+
+        <br>
+
+        <a class="button" href="contest.html">Create New Contest</a>
+        <a class="button" href="dashboard.html">Back to Dashboard</a>
+        <button class="logout" onclick="logout()">Logout</button>
+    </div>
+
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_UP8HJSXy2-O_bpmmz3mow_ZqajzBeM";
+
+const token = localStorage.getItem("vbc_access_token");
+
+const savedOrganization =
+localStorage.getItem("vbc_organization_name");
+
+const savedOrganizationId =
+localStorage.getItem("vbc_organization_id");
+
+const message = document.getElementById("message");
+const contestList = document.getElementById("contestList");
+
+function showMessage(text){
+    message.textContent = text;
+}
+
+async function loadContests(){
+
+    try{
+
+        if(!token || !savedOrganization || !savedOrganizationId){
+            throw new Error("Your login session or organisation details are missing. Please log in again.");
+        }
+
+        // Verify the logged-in user.
+        const userResponse = await fetch(
+            SUPABASE_URL + "/auth/v1/user",
+            {
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + token
+                }
+            }
+        );
+
+        if(!userResponse.ok){
+            throw new Error("Your login session has expired. Please log in again.");
+        }
+
+        const user = await userResponse.json();
+
+        // Verify the user's organisation membership.
+        const orgResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_my_organization",
+            {
+                method:"POST",
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + token,
+                    "Content-Type":"application/json"
+                },
+                body:JSON.stringify({
+                    p_organization_name:savedOrganization
+                })
+            }
+        );
+
+        if(!orgResponse.ok){
+            throw new Error("Could not verify your organisation access.");
+        }
+
+        const orgData = await orgResponse.json();
+
+        const organization = Array.isArray(orgData)
+            ? orgData[0]
+            : orgData;
+
+        if(
+            !organization ||
+            organization.organization_id !== savedOrganizationId
+        ){
+            throw new Error("Organisation verification failed. Access denied.");
+        }
+
+        if(
+            organization.user_id &&
+            organization.user_id !== user.id
+        ){
+            throw new Error("Your account does not match this organisation.");
+        }
+
+        document.getElementById("organizationName").textContent =
+            organization.organization_name || savedOrganization;
+
+        // Load only contests belonging to this organisation.
+        const query = new URLSearchParams({
+            select:"id,name,description,organizer,start_date,end_date,vote_price,created_at",
+            organization_id:"eq." + savedOrganizationId,
+            order:"created_at.desc"
+        });
+
+        const contestsResponse = await fetch(
+            SUPABASE_URL + "/rest/v1/contests?" + query.toString(),
+            {
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + token
+                }
+            }
+        );
+
+        if(!contestsResponse.ok){
+            throw new Error("Unable to load contests. Please try again.");
+        }
+
+        const contests = await contestsResponse.json();
+
+        contestList.innerHTML = "";
+
+        if(!contests || contests.length === 0){
+            contestList.innerHTML =
+                '<div class="empty">No contests have been created under this organisation yet.</div>';
+
+            showMessage("Organisation verified successfully.");
+            return;
+        }
+
+        contests.forEach(contest => {
+
+            const card = document.createElement("div");
+            card.className = "contest";
+
+            const heading = document.createElement("h3");
+            heading.textContent = contest.name || "Unnamed contest";
+
+            const organizer = document.createElement("p");
+            organizer.className = "detail";
+            organizer.textContent =
+                "Organizer: " + (contest.organizer || "Not provided");
+
+            const start = document.createElement("p");
+            start.className = "detail";
+            start.textContent =
+                "Start date: " + (contest.start_date || "Not set");
+
+            const end = document.createElement("p");
+            end.className = "detail";
+            end.textContent =
+                "End date: " + (contest.end_date || "Not set");
+
+            const price = document.createElement("p");
+            price.className = "detail";
+            price.textContent =
+                "Price per vote: ₦" +
+                Number(contest.vote_price || 100).toLocaleString("en-NG");
+
+            const description = document.createElement("p");
+            description.className = "detail";
+            description.textContent =
+                "Description: " +
+                (contest.description || "No description provided.");
+
+            card.appendChild(heading);
+            card.appendChild(organizer);
+            card.appendChild(start);
+            card.appendChild(end);
+            card.appendChild(price);
+            card.appendChild(description);
+
+            contestList.appendChild(card);
+        });
+
+        showMessage(
+            "Organisation verified successfully. " +
+            contests.length + " contest(s) found."
+        );
+
+    }catch(error){
+
+        showMessage(error.message);
+
+        if(
+            error.message.includes("log in again") ||
+            error.message.includes("Access denied") ||
+            error.message.includes("verification failed")
+        ){
+            contestList.innerHTML = "";
+        }
+    }
+}
+
+async function logout(){
+
+    try{
+        await fetch(
+            SUPABASE_URL + "/auth/v1/logout",
+            {
+                method:"POST",
+                headers:{
+                    "apikey":SUPABASE_KEY,
+                    "Authorization":"Bearer " + token
+                }
+            }
+        );
+    }catch(error){
+        // Continue with local logout.
+    }
+
+    localStorage.removeItem("vbc_access_token");
+    localStorage.removeItem("vbc_refresh_token");
+    localStorage.removeItem("vbc_user_email");
+    localStorage.removeItem("vbc_organization_name");
+    localStorage.removeItem("vbc_organization_id");
+    localStorage.removeItem("vbc_user_id");
+
+    window.location.href = "login.html";
+}
+
+loadContests();
+</script>
+
+</body>
+</html>
