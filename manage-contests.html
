@@ -117,9 +117,8 @@ button.logout{
 <script>
 const SUPABASE_URL =
 "https://dwedhbcsgfdqvurgnuvf.supabase.co";
-
 const SUPABASE_KEY =
-"sb_publishable_UP8HJSXy2-O_bpmmz3mow_ZqajzBeM";
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
 const token = localStorage.getItem("vbc_access_token");
 
