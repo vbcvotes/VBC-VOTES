@@ -1,0 +1,354 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VBC Votes - Platform Admin</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f6fb;
+ color:#263445;
+}
+header{
+ background:#0757a6;
+ color:white;
+ padding:20px;
+}
+header h2{margin:0 0 6px}
+header p{margin:0;font-size:13px}
+.container{
+ width:94%;
+ max-width:1050px;
+ margin:20px auto;
+}
+.top{
+ display:flex;
+ gap:10px;
+ flex-wrap:wrap;
+ margin-bottom:18px;
+}
+button{
+ border:0;
+ padding:11px 15px;
+ border-radius:7px;
+ cursor:pointer;
+ font-weight:bold;
+}
+.refresh{background:#0757a6;color:white}
+.logout{background:#dc2626;color:white}
+.stats{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+ gap:12px;
+ margin-bottom:20px;
+}
+.stat{
+ background:white;
+ padding:18px;
+ border-radius:10px;
+ box-shadow:0 2px 8px #0001;
+}
+.stat h3{margin:0;color:#0757a6;font-size:25px}
+.stat p{margin:7px 0 0;color:#667;font-size:13px}
+.panel{
+ background:white;
+ padding:18px;
+ border-radius:10px;
+ box-shadow:0 2px 8px #0001;
+ margin-bottom:20px;
+}
+.panel h3{margin-top:0;color:#0757a6}
+#message{
+ padding:12px;
+ margin-bottom:15px;
+ border-radius:7px;
+ background:#e8f2ff;
+ color:#0757a6;
+ overflow-wrap:anywhere;
+}
+.org{
+ border:1px solid #dce5ee;
+ padding:15px;
+ border-radius:8px;
+ margin:12px 0;
+}
+.org h4{margin:0 0 8px}
+.org p{font-size:13px;margin:5px 0}
+.status{
+ display:inline-block;
+ padding:5px 9px;
+ border-radius:5px;
+ font-size:12px;
+ font-weight:bold;
+ background:#e5e7eb;
+ margin:6px 0;
+}
+.approved{background:#dcfce7;color:#166534}
+.pending{background:#fef3c7;color:#92400e}
+.rejected,.suspended{background:#fee2e2;color:#991b1b}
+.actions{
+ display:flex;
+ flex-wrap:wrap;
+ gap:7px;
+ margin-top:10px;
+}
+.approve{background:#16a34a;color:white}
+.reject{background:#dc2626;color:white}
+.suspend{background:#475569;color:white}
+#loading{text-align:center;padding:20px}
+.small{font-size:12px;color:#667}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>VBC VOTES</h2>
+<p>Platform Administrator Dashboard</p>
+</header>
+
+<div class="container">
+
+<div class="top">
+<button class="refresh" onclick="loadOrganizations()">Refresh Dashboard</button>
+<button class="logout" onclick="logout()">Sign Out</button>
+</div>
+
+<div id="message">Checking administrator access...</div>
+
+<div class="stats">
+<div class="stat">
+<h3 id="total">0</h3>
+<p>Total Organisations</p>
+</div>
+<div class="stat">
+<h3 id="pending">0</h3>
+<p>Pending Approval</p>
+</div>
+<div class="stat">
+<h3 id="approved">0</h3>
+<p>Approved</p>
+</div>
+<div class="stat">
+<h3 id="rejected">0</h3>
+<p>Rejected</p>
+</div>
+</div>
+
+<div class="panel">
+<h3>Organisation Management</h3>
+<p class="small">Review and manage organisations registered on VBC Votes.</p>
+<div id="organizationList">
+<div id="loading">Loading organisations...</div>
+</div>
+</div>
+
+<div class="panel">
+<h3>Platform Financial Management</h3>
+<p>Organisation setup fee: <strong>₦3,000</strong></p>
+<p>Platform commission: <strong>10%</strong></p>
+<p class="small">
+Payment tracking and commission totals will appear here after the financial records are securely connected.
+</p>
+</div>
+
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+let adminVerified = false;
+
+function say(text,color="#0757a6"){
+ message.textContent=text;
+ message.style.color=color;
+}
+
+async function checkAdmin(){
+
+ try{
+
+ const {data,error} =
+ await db.auth.getSession();
+
+ if(error) throw error;
+
+ if(!data.session){
+ window.location.href="login.html";
+ return;
+ }
+
+ const {data:isAdmin,error:adminError} =
+ await db.rpc("is_platform_admin");
+
+ if(adminError) throw adminError;
+
+ if(isAdmin !== true){
+ adminVerified=false;
+ document.querySelector(".container").innerHTML=
+ "<div class='panel'><h3>Access Denied</h3><p>Your account is not authorised to access the platform administrator dashboard.</p><button class='logout' onclick='logout()'>Sign Out</button></div>";
+ return;
+ }
+
+ adminVerified=true;
+ say("Administrator access verified.","green");
+ await loadOrganizations();
+
+ }catch(error){
+ say("Security check failed: "+error.message,"red");
+ }
+}
+
+async function loadOrganizations(){
+
+ if(!adminVerified) return;
+
+ const list=document.getElementById("organizationList");
+ list.innerHTML="<p>Loading organisations...</p>";
+
+ try{
+
+ const {data,error}=await db
+ .from("organizations")
+ .select("id,name,approval_status,created_at")
+ .order("created_at",{ascending:false});
+
+ if(error) throw error;
+
+ const organizations=data || [];
+
+ document.getElementById("total").textContent=organizations.length;
+ document.getElementById("pending").textContent=
+ organizations.filter(o=>o.approval_status==="pending").length;
+ document.getElementById("approved").textContent=
+ organizations.filter(o=>o.approval_status==="approved").length;
+ document.getElementById("rejected").textContent=
+ organizations.filter(o=>o.approval_status==="rejected").length;
+
+ if(organizations.length===0){
+ list.innerHTML="<p>No organisations found.</p>";
+ return;
+ }
+
+ list.innerHTML="";
+
+ organizations.forEach(org=>{
+
+ const card=document.createElement("div");
+ card.className="org";
+
+ const heading=document.createElement("h4");
+ heading.textContent=org.name || "Unnamed Organisation";
+
+ const status=document.createElement("span");
+ status.className="status "+(org.approval_status || "pending");
+ status.textContent=(org.approval_status || "unknown").toUpperCase();
+
+ const id=document.createElement("p");
+ id.textContent="Organisation ID: "+org.id;
+
+ const date=document.createElement("p");
+ date.textContent="Registered: "+
+ (org.created_at ? new Date(org.created_at).toLocaleDateString() : "Not available");
+
+ const actions=document.createElement("div");
+ actions.className="actions";
+
+ const approve=document.createElement("button");
+ approve.className="approve";
+ approve.textContent="Approve";
+ approve.onclick=()=>changeStatus(org.id,"approved");
+
+ const reject=document.createElement("button");
+ reject.className="reject";
+ reject.textContent="Reject";
+ reject.onclick=()=>changeStatus(org.id,"rejected");
+
+ const suspend=document.createElement("button");
+ suspend.className="suspend";
+ suspend.textContent="Suspend";
+ suspend.onclick=()=>changeStatus(org.id,"suspended");
+
+ const restore=document.createElement("button");
+ restore.className="approve";
+ restore.textContent="Set Pending";
+ restore.onclick=()=>changeStatus(org.id,"pending");
+
+ actions.append(approve,reject,suspend,restore);
+ card.append(heading,status,id,date,actions);
+ list.appendChild(card);
+
+ });
+
+ say("Dashboard loaded successfully.","green");
+
+ }catch(error){
+ list.innerHTML="";
+ say("Could not load organisations: "+error.message,"red");
+ }
+}
+
+async function changeStatus(id,status){
+
+ if(!adminVerified) return;
+
+ const confirmed=confirm(
+ "Are you sure you want to change this organisation's status to "+status.toUpperCase()+"?"
+ );
+
+ if(!confirmed) return;
+
+ try{
+
+ say("Updating organisation status...");
+
+ const {data,error}=await db.rpc(
+ "set_organization_approval",
+ {
+ p_organization_id:id,
+ p_status:status
+ }
+ );
+
+ if(error) throw error;
+
+ if(data!==true){
+ throw new Error("Status update was not confirmed.");
+ }
+
+ say("Organisation status updated successfully.","green");
+ await loadOrganizations();
+
+ }catch(error){
+ say("Update failed: "+error.message,"red");
+ }
+}
+
+async function logout(){
+
+ await db.auth.signOut();
+ window.location.href="login.html";
+
+}
+
+checkAdmin();
+</script>
+
+</body>
+</html>
