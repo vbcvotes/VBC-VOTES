@@ -1,0 +1,147 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VBC Votes - Platform Admin Login</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f6fb;
+}
+.container{
+ max-width:420px;
+ width:92%;
+ margin:65px auto;
+ padding:25px;
+ background:white;
+ border-radius:12px;
+ box-shadow:0 4px 15px #0002;
+}
+h2{text-align:center;color:#0757a6}
+p{text-align:center;color:#667}
+input{
+ width:100%;
+ padding:14px;
+ margin:10px 0;
+ border:1px solid #ccc;
+ border-radius:7px;
+ font-size:16px;
+}
+button{
+ width:100%;
+ padding:14px;
+ margin-top:12px;
+ border:0;
+ border-radius:7px;
+ background:#0757a6;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+}
+button:disabled{opacity:.6}
+#message{
+ text-align:center;
+ margin-top:15px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>VBC VOTES</h2>
+<p>Platform Administrator Login</p>
+
+<form id="adminForm">
+<input type="email" id="email"
+placeholder="Administrator email" required>
+
+<input type="password" id="password"
+placeholder="Password" required>
+
+<button id="loginButton" type="submit">
+Administrator Login
+</button>
+</form>
+
+<div id="message"></div>
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+
+const db=window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+const form=document.getElementById("adminForm");
+const button=document.getElementById("loginButton");
+const message=document.getElementById("message");
+
+form.addEventListener("submit",async function(event){
+
+ event.preventDefault();
+
+ button.disabled=true;
+ button.textContent="Verifying administrator...";
+ message.textContent="Checking your login details...";
+ message.style.color="#0757a6";
+
+ try{
+
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+
+ const {data,error}=await db.auth.signInWithPassword({
+ email:email,
+ password:password
+ });
+
+ if(error) throw error;
+
+ const {data:isAdmin,error:adminError}=
+ await db.rpc("is_platform_admin");
+
+ if(adminError) throw adminError;
+
+ if(isAdmin!==true){
+
+ await db.auth.signOut();
+
+ throw new Error(
+ "Access denied. This account is not a registered platform administrator."
+ );
+
+ }
+
+ message.textContent="Administrator verified! Opening dashboard...";
+ message.style.color="green";
+
+ setTimeout(function(){
+ window.location.href="admin.html";
+ },1000);
+
+ }catch(error){
+
+ message.textContent=error.message;
+ message.style.color="red";
+ button.disabled=false;
+ button.textContent="Administrator Login";
+
+ }
+
+});
+</script>
+</body>
+</html>
