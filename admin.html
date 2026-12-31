@@ -226,8 +226,8 @@ async function loadOrganizations(){
 
  const {data,error}=await db
  .from("organizations")
- .select("id,name,approval_status,created_at")
- .order("created_at",{ascending:false});
+.select('id,name,approval_status,"created at"')
+.order('"created at"',{ascending:false});
 
  if(error) throw error;
 
@@ -265,7 +265,7 @@ async function loadOrganizations(){
 
  const date=document.createElement("p");
  date.textContent="Registered: "+
- (org.created_at ? new Date(org.created_at).toLocaleDateString() : "Not available");
+ (org["created at"] ? new Date(org["created at"]).toLocaleDateString() : "Not available");
 
  const actions=document.createElement("div");
  actions.className="actions";
