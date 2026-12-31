@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VBC Votes - Payment Verification</title>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f8fc;
+}
+.container {
+    width: 90%;
+    max-width: 450px;
+    margin: 70px auto;
+    padding: 25px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,.12);
+    box-sizing: border-box;
+    text-align: center;
+}
+h2 { color: #0057B8; }
+#message {
+    color: #555;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 15px;
+    background: #0057B8;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>VBC VOTES</h2>
+    <p id="message">Checking your payment. Please wait...</p>
+    <button id="dashboardButton" hidden
+    onclick="location.href='dashboard.html'">
+        Go to Dashboard
+    </button>
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://dwedhbcsgfdqvurgnuvf.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
+
+const message = document.getElementById("message");
+const dashboardButton = document.getElementById("dashboardButton");
+
+function showMessage(text, color = "#555") {
+    message.textContent = text;
+    message.style.color = color;
+}
+
+async function verifyPayment() {
+    try {
+        const reference =
+            new URLSearchParams(window.location.search)
+            .get("reference");
+
+        if (!reference) {
+            throw new Error("Payment reference is missing.");
+        }
+
+        if (!window.supabase) {
+            throw new Error("Payment service failed to load.");
+        }
+
+        const client = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        );
+
+        const { data: sessionData, error: sessionError } =
+            await client.auth.getSession();
+
+        if (sessionError) throw sessionError;
+
+        if (!sessionData.session) {
+            throw new Error(
+                "Please sign in with the account used for registration, then return to this payment page."
+            );
+        }
+
+        showMessage("Verifying your ₦3,000 payment...");
+
+        const { data, error } = await client.functions.invoke(
+            "organization-setup-payment",
+            {
+                body: {
+                    action: "verify",
+                    reference: reference
+                }
+            }
+        );
+
+        if (error) {
+            throw new Error(
+                data?.error || error.message ||
+                "Payment verification failed."
+            );
+        }
+
+        if (!data || !data.success) {
+            throw new Error(
+                data?.error || "Payment could not be confirmed."
+            );
+        }
+
+        showMessage(
+            "Payment successful! Your organisation has been created. Redirecting to your dashboard...",
+            "green"
+        );
+
+        setTimeout(function() {
+            window.location.href = "dashboard.html";
+        }, 3000);
+
+    } catch (error) {
+        showMessage(
+            error.message || "Something went wrong.",
+            "red"
+        );
+
+        dashboardButton.hidden = false;
+    }
+}
+
+verifyPayment();
+</script>
+
+</body>
+</html>
