@@ -116,21 +116,21 @@ const form = document.getElementById("registerForm");
 const message = document.getElementById("message");
 const button = document.getElementById("registerButton");
 
-function showMessage(text, color = "red") {
-    message.style.color = color;
-    message.textContent = text;
-}
-
-let supabaseClient = null;
-let registrationInProgress = false;
-
 const SUPABASE_URL =
 "https://dwedhbcsgfdqvurgnuvf.supabase.co";
 
 const SUPABASE_KEY =
 "sb_publishable_UP8hJISXy2-O_bpmmz3mow_ZqajzBeM";
 
-// Check whether the Supabase library loaded
+let supabaseClient = null;
+let registrationInProgress = false;
+let paymentStarted = false;
+
+function showMessage(text, color = "red") {
+    message.style.color = color;
+    message.textContent = text;
+}
+
 if (
     !window.supabase ||
     typeof window.supabase.createClient !== "function"
@@ -138,6 +138,7 @@ if (
     showMessage(
         "Supabase library did not load. Please refresh the page or try another browser."
     );
+
     button.disabled = true;
 
 } else {
@@ -149,11 +150,12 @@ if (
 
     async function finishRegistration() {
 
-        if (registrationInProgress) {
+        if (registrationInProgress || paymentStarted) {
             return;
         }
 
         registrationInProgress = true;
+        button.disabled = true;
 
         try {
 
@@ -168,6 +170,7 @@ if (
 
             if (!session) {
                 registrationInProgress = false;
+                button.disabled = false;
                 return;
             }
 
@@ -176,44 +179,68 @@ if (
             const organizationName =
                 user.user_metadata?.organization_name;
 
-            if (!organizationName) {
-                registrationInProgress = false;
-                return;
+            const contactPerson =
+                user.user_metadata?.contact_person;
+
+            const phone =
+                user.user_metadata?.phone;
+
+            if (!organizationName || !contactPerson || !phone) {
+                throw new Error(
+                    "Organization details are missing. Please register again."
+                );
             }
 
-            button.disabled = true;
+            if (!user.email) {
+                throw new Error(
+                    "Your account email could not be found."
+                );
+            }
 
             showMessage(
-                "Setting up your organization...",
+                "Preparing your ₦3,000 organization setup payment...",
                 "#0057B8"
             );
 
             const { data, error } =
-                await supabaseClient.rpc(
-                    "register_organization_for_current_user",
+                await supabaseClient.functions.invoke(
+                    "organization-setup-payment",
                     {
-                        p_name: organizationName
+                        body: {
+                            action: "initialize",
+                            organization_name: organizationName,
+                            contact_person: contactPerson,
+                            phone: phone
+                        }
                     }
                 );
 
             if (error) {
-                throw error;
-            }
-
-            if (!data) {
                 throw new Error(
-                    "Organization creation could not be confirmed."
+                    error.message ||
+                    "Could not connect to the payment service."
                 );
             }
 
+            if (
+                !data ||
+                !data.success ||
+                !data.authorization_url
+            ) {
+                throw new Error(
+                    data?.error ||
+                    "Payment initialization was unsuccessful."
+                );
+            }
+
+            paymentStarted = true;
+
             showMessage(
-                "Organization registration successful! Redirecting to your dashboard...",
+                "Your account is ready. Redirecting to Paystack for your ₦3,000 payment...",
                 "green"
             );
 
-            setTimeout(function() {
-                window.location.href = "dashboard.html";
-            }, 2000);
+            window.location.href = data.authorization_url;
 
         } catch (error) {
 
@@ -221,17 +248,17 @@ if (
             button.disabled = false;
 
             showMessage(
-                "Organization setup error: " + error.message
+                "Payment setup error: " +
+                (error.message || "Please try again.")
             );
         }
     }
 
-    // Handle registration form submission
     form.addEventListener("submit", async function(event) {
 
         event.preventDefault();
 
-        if (registrationInProgress) {
+        if (registrationInProgress || paymentStarted) {
             return;
         }
 
@@ -268,14 +295,15 @@ if (
         button.disabled = true;
 
         showMessage(
-            "Connecting to Supabase and creating your account...",
+            "Creating your account...",
             "#0057B8"
         );
 
         try {
 
             const redirectUrl =
-                window.location.origin + window.location.pathname;
+                window.location.origin +
+                window.location.pathname;
 
             const { data, error } =
                 await supabaseClient.auth.signUp({
@@ -305,7 +333,7 @@ if (
             } else {
 
                 showMessage(
-                    "Your account has been created! Please check your email and click the confirmation link. After confirming, return to this page.",
+                    "Your account has been created! Please check your email and click the confirmation link. After confirming, return to this page. Your ₦3,000 setup payment will then begin.",
                     "#0057B8"
                 );
 
@@ -317,22 +345,24 @@ if (
             button.disabled = false;
 
             showMessage(
-                "Registration error: " + error.message
+                "Registration error: " +
+                (error.message || "Please try again.")
             );
         }
     });
 
-    // Complete registration after email confirmation
     supabaseClient.auth.onAuthStateChange(
         function(event, session) {
 
             if (event === "SIGNED_IN" && session) {
-                finishRegistration();
+                setTimeout(function() {
+                    finishRegistration();
+                }, 0);
             }
         }
     );
 
-    // Check whether a confirmed user is returning
+    // Check whether a confirmed user is returning.
     finishRegistration();
 }
 </script>
